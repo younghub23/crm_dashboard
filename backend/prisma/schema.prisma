@@ -1,0 +1,201 @@
+// Prisma Schema for CRM Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // Change to "postgresql" for production
+  url      = env("DATABASE_URL")
+}
+
+// User Model
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  firstName         String
+  lastName          String
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastLogin         DateTime?
+
+  // Relations
+  contacts          Contact[]
+  meetings          Meeting[]
+  followUps         FollowUp[]
+
+  @@map("users")
+}
+
+// Contact Model
+model Contact {
+  id                String    @id @default(uuid())
+  userId            String
+
+  // Basic Information
+  firstName         String
+  lastName          String
+  email             String?
+  phone             String?
+  company           String?
+  jobTitle          String?
+
+  // Contact Type
+  contactType       String    // "personal" or "professional"
+
+  // Additional Information
+  tags              String?   // JSON array of tags
+  notes             String?
+  profilePhotoUrl   String?
+  address           String?
+  website           String?
+
+  // Social Media
+  linkedin          String?
+  twitter           String?
+
+  // Privacy
+  isPrivate         Boolean   @default(false)
+
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastContactedAt   DateTime?
+
+  // Relations
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meetings          MeetingContact[]
+  followUps         FollowUp[]
+
+  @@index([userId])
+  @@index([contactType])
+  @@index([email])
+  @@map("contacts")
+}
+
+// Meeting Model
+model Meeting {
+  id                String    @id @default(uuid())
+  userId            String
+
+  // Meeting Details
+  title             String
+  description       String?
+  notes             String?   // Rich text meeting notes
+
+  // Date & Time
+  meetingDate       DateTime
+  duration          Int?      // Duration in minutes
+  timezone          String    @default("UTC")
+
+  // Location
+  location          String?
+  isVirtual         Boolean   @default(false)
+  meetingUrl        String?
+
+  // Categorization
+  meetingType       String?   // e.g., "client_meeting", "follow_up", "discovery"
+  tags              String?   // JSON array of tags
+
+  // Voice Notes
+  hasVoiceNote      Boolean   @default(false)
+  voiceNoteUrl      String?
+  transcription     String?
+
+  // Privacy
+  isPrivate         Boolean   @default(false)
+
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contacts          MeetingContact[]
+  followUps         FollowUp[]
+  actionItems       ActionItem[]
+
+  @@index([userId])
+  @@index([meetingDate])
+  @@map("meetings")
+}
+
+// Junction table for Meeting-Contact many-to-many relationship
+model MeetingContact {
+  id          String   @id @default(uuid())
+  meetingId   String
+  contactId   String
+  createdAt   DateTime @default(now())
+
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, contactId])
+  @@index([meetingId])
+  @@index([contactId])
+  @@map("meeting_contacts")
+}
+
+// Follow-Up Model
+model FollowUp {
+  id                String    @id @default(uuid())
+  userId            String
+  contactId         String?
+  meetingId         String?
+
+  // Follow-Up Details
+  title             String
+  description       String?
+  priority          String    @default("medium") // "low", "medium", "high", "urgent"
+  status            String    @default("pending") // "pending", "completed", "cancelled"
+
+  // Dates
+  followUpDate      DateTime
+  completedAt       DateTime?
+  reminderDate      DateTime?
+
+  // Secondary Outreach
+  recommendedSecondaryOutreach String? // Suggestions for secondary follow-up
+  secondaryOutreachDate        DateTime?
+
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact           Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  meeting           Meeting?  @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([followUpDate])
+  @@index([status])
+  @@index([priority])
+  @@map("follow_ups")
+}
+
+// Action Item Model
+model ActionItem {
+  id                String    @id @default(uuid())
+  meetingId         String
+
+  // Action Details
+  description       String
+  isCompleted       Boolean   @default(false)
+  completedAt       DateTime?
+  dueDate           DateTime?
+  assignedTo        String?   // Could be extended to reference users/contacts
+
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  meeting           Meeting   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId])
+  @@index([isCompleted])
+  @@map("action_items")
+}
